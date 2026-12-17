@@ -2,7 +2,7 @@
 .env
 .env.*
 !.env.example
-pico/config.py
+firmware/config.py
 config.py
 
 # --- Python ---
