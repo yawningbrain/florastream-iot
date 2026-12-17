@@ -19,12 +19,15 @@ class ReadingsHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         try:
             records = json.loads(body)
+            if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+                raise ValueError("expected a JSON array of readings")
         except ValueError:
             self.send_response(400)
             self.end_headers()
             return
         for record in records:
-            print("{timestamp}  {sensor:<8} {converted_stats_mean:6.1f} {units}".format(**record))
+            print("{}  {:<8} {} {}".format(record.get("timestamp"), record.get("sensor"),
+                                          record.get("converted_stats_mean"), record.get("units")))
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"OK")

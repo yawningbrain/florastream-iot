@@ -35,6 +35,16 @@ def handle_command(message, find_sensor, watering):
     return "SUCCESS: Watering Plant {} initiated.".format(plant_name)
 
 
+def reply_to(data, find_sensor, watering):
+    """Decode raw bytes from a client and handle them as a command."""
+    try:
+        message = data.decode().strip()
+    except ValueError:  # Not valid UTF-8 (UnicodeError is a ValueError)
+        return USAGE
+    print("Received message: '{}'".format(message))
+    return handle_command(message, find_sensor, watering)
+
+
 async def receive(client, timeout_s, poll_s=0.05):
     """Read one message without blocking the other tasks (b"" on timeout).
 
@@ -78,12 +88,10 @@ async def serve(port, find_sensor, watering):
         try:
             data = await receive(client, CLIENT_TIMEOUT_S)
             if data:
-                message = data.decode().strip()
-                print("Received message: '{}'".format(message))
-                reply = handle_command(message, find_sensor, watering)
+                reply = reply_to(data, find_sensor, watering)
                 client.send(reply.encode())  # Short reply: fits the empty send buffer
                 await asyncio.sleep(0.1)  # Let the client read the reply
-        except OSError as error:
+        except Exception as error:  # One bad client must never stop the server
             print("Client error:", error)
         finally:
             client.close()

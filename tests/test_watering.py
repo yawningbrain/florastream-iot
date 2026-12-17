@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from command_server import handle_command
+from command_server import USAGE, handle_command, reply_to
 from watering import WateringController, effective_timeout
 
 PLANT = {"name": "SoilH1", "valve_pin": 0, "high_threshold": 80, "units": "%"}
@@ -138,3 +138,9 @@ def test_commands():
     assert replies[2].startswith("ERROR: Cannot water Light1")
     assert replies[3] == "SUCCESS: Watering Plant SoilH1 initiated."
     assert replies[4].startswith("ERROR: Cannot water SoilH1: watering SoilH1 in progress")
+
+
+def test_garbage_bytes_get_usage_reply():
+    controller, outputs = make(lambda _: None)
+    assert reply_to(b"\xff\xfe", {}.get, controller) == USAGE
+    assert not controller.is_busy and outputs.events == []

@@ -27,6 +27,8 @@ the same as in v1. Everything that behaves differently is listed here.
 
 ### Other behaviour changes
 
+- A command that is not valid UTF-8 gets the usage reply. In v1 it stopped
+  the command server until the next reset.
 - `WATER Light1` is refused with `ERROR: Cannot water Light1: Light1 cannot be
   watered.` In v1 it replied `SUCCESS` and the cycle then did nothing.
 - GP5 is no longer configured as an output. In v1 it was reserved as

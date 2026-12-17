@@ -125,7 +125,7 @@ printf 'WATER SoilH3' | nc <pico-ip> 5050
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install pytest
 pytest
 ```
 
@@ -135,6 +135,7 @@ If you run a Kafka broker with an `analog_sensors` topic fed by your own
 receiver:
 
 ```bash
+pip install -r requirements.txt   # Kafka, pandas, Jupyter
 cp .env.example .env              # then edit the broker address
 set -a && source .env && set +a   # export the variables
 jupyter notebook notebooks/read_kafka_readings.ipynb
