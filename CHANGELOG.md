@@ -2,9 +2,10 @@
 
 ## v2.0.0
 
-A reorganised, safer version of the firmware. The upload format, the command
-protocol, the sensor names, the GPIO pins, the thresholds and the timing are
-the same as in v1. Everything that behaves differently is listed here.
+A reorganised, safer version of the firmware with a complete reference
+wiring. The upload format, the command protocol, the sensor names, the GPIO
+pins, the thresholds and the timing are the same as in v1 unless listed
+here.
 
 ### Watering safety
 
@@ -24,6 +25,28 @@ the same as in v1. Everything that behaves differently is listed here.
   server reads clients without blocking (2 s timeout). In v1 a client that
   connected but sent nothing blocked the whole device, including a running
   cycle.
+
+### Hardware design
+
+- **One Pico W runs everything.** The prototype had three Pico boards; v2
+  documents a single-board build with a full connection list in
+  `docs/hardware.md` and a new wiring diagram.
+- **Four plants, four valves.** `SoilH5` was removed (the build has four
+  valves). GP4 is now free.
+- **GP15 drives the pump** through the L298N (IN1), and **GP9 drives relay
+  K5**, which switches the 12 V supply of the pump driver and the valves.
+  Outside a cycle neither has power. (In v1 both were plain outputs named
+  `PUMP` and `RELAY`; the setting is now `POWER_RELAY_PIN`.)
+- **Relay polarity is configurable** with `RELAY_ACTIVE_LOW` (default
+  `True`, as on common opto-isolated relay boards). In v1 every output was
+  active-high. Every output is set to its OFF level the moment it is
+  configured.
+- **Switching order:** a cycle opens the valve, then K5, then the pump; it
+  stops the pump first. v1 switched pump, valve, relay in that order.
+- **MS8607 support.** New `ms8607.py` driver and `air_sensor.py`: uploads now
+  include `AirTemperature` (C), `AirHumidity` (%RH) and `AirPressure` (mbar)
+  records when the sensor is connected (I2C0, GP16/GP17). Without the sensor
+  they are left out.
 
 ### Other behaviour changes
 
@@ -53,6 +76,9 @@ the same as in v1. Everything that behaves differently is listed here.
   the upload record, command handling and the watering safety rules.
 - New `examples/print_receiver.py`: a minimal receiver that prints uploads,
   for testing without Kafka.
+- New `Makefile` (`make test`, `make deploy`, `make repl`) and a GitHub
+  Actions workflow that runs the tests and compiles the firmware with
+  `mpy-cross`.
 - Renamed `notebooks/kafka_connect_example.ipynb` to
   `notebooks/read_kafka_readings.ipynb` and `examples/sqlite_example.py` to
   `examples/save_to_sqlite.py`.

@@ -16,12 +16,32 @@ status_leds = {
     "watering": Pin(settings.LED_WATERING_PIN, Pin.OUT, value=0),
 }
 
-pump = Pin(settings.PUMP_PIN, Pin.OUT, value=0)
-relay = Pin(settings.RELAY_PIN, Pin.OUT, value=0)
 
-# One valve output per waterable plant, keyed by sensor name
+class Output:
+    """A digital output that knows whether it is active-high or active-low.
+
+    The pin is driven to its OFF level as soon as it is created, so a load
+    never switches on while the firmware boots.
+    """
+
+    def __init__(self, gpio, active_low=False):
+        self._on_level = 0 if active_low else 1
+        self._pin = Pin(gpio, Pin.OUT, value=1 - self._on_level)
+
+    def on(self):
+        self._pin.value(self._on_level)
+
+    def off(self):
+        self._pin.value(1 - self._on_level)
+
+
+# Pump via the L298N (IN1, active-high) and the relay board channels
+pump = Output(settings.PUMP_PIN)
+power_relay = Output(settings.POWER_RELAY_PIN, settings.RELAY_ACTIVE_LOW)
+
+# One valve relay per waterable plant, keyed by sensor name
 valves = {
-    sensor["name"]: Pin(sensor["valve_pin"], Pin.OUT, value=0)
+    sensor["name"]: Output(sensor["valve_pin"], settings.RELAY_ACTIVE_LOW)
     for sensor in settings.SENSORS
     if sensor["valve_pin"] is not None
 }
@@ -42,20 +62,24 @@ def blink_led(name, times=3, delay_s=0.1):
 
 
 class WateringOutputs:
-    """Pump, relay, valves and watering LED, as used by watering.py."""
+    """Valves, power relay, pump and watering LED, as used by watering.py.
+
+    Switching order protects the pump: the valve opens before the pump
+    starts, and the pump stops before any valve closes.
+    """
 
     def start(self, plant_name):
         set_led("watering", True)
-        pump.value(1)
-        valves[plant_name].value(1)
-        relay.value(1)
+        valves[plant_name].on()
+        power_relay.on()
+        pump.on()
 
     def stop_all(self):
         """Switch every watering output off. Safe to call at any time."""
-        pump.value(0)
+        pump.off()
+        power_relay.off()
         for valve in valves.values():
-            valve.value(0)
-        relay.value(0)
+            valve.off()
         set_led("watering", False)
 
 

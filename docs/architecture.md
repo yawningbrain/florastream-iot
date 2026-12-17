@@ -48,9 +48,10 @@ flowchart LR
     class recv,kafka,bronze,silver,gold,dash,pred notinrepo;
 ```
 
-1. **Device (Pico W, in repo).** Every 5 minutes the Pico W samples each
-   sensor 50 times through a 74HC4067 multiplexer, computes summary statistics
-   and POSTs them as JSON to the receiver.
+1. **Device (Pico W, in repo).** Every 5 minutes the Pico W samples each soil
+   and light sensor 50 times through a 74HC4067 multiplexer, takes 5 readings
+   from the MS8607 air sensor, computes summary statistics and POSTs them as
+   JSON to the receiver.
 2. **Receiver (Raspberry Pi 4B, not included).** Accepts the POST and
    publishes the readings to a local Kafka broker. The example notebook reads
    the topic `analog_sensors` and expects each Kafka message to be one
@@ -70,8 +71,10 @@ flowchart LR
 | `main.py` | Connects Wi-Fi, sets the clock, runs the upload loop and the command server |
 | `settings.py` | Pins, sensors/plants, thresholds, timing, watering limit |
 | `config.py` | Wi-Fi credentials, receiver URL, command port (from `config.example.py`, git-ignored) |
-| `hardware.py` | GPIO outputs, status LEDs, pump / relay / valves, multiplexer and ADC |
-| `sensors.py` | Taking a reading (blocking or cooperative) |
+| `hardware.py` | GPIO outputs (active-high or active-low), status LEDs, pump / power relay / valves, multiplexer and ADC |
+| `sensors.py` | Taking a soil or light reading (blocking or cooperative) |
+| `air_sensor.py` | MS8607 readings as upload records; skipped when the sensor is missing |
+| `ms8607.py` | MS8607 I2C driver: datasheet compensation and CRC checks (tested) |
 | `readings.py` | Conversion to %, statistics, upload record (pure Python, tested) |
 | `network_setup.py` | Wi-Fi connection, clock from the time API, timestamps |
 | `uploader.py` | Collecting all readings and POSTing them |
@@ -81,9 +84,10 @@ flowchart LR
 ## Message format (device to receiver)
 
 `POST <SERVER_URL>` with `Content-Type: application/json`. The body is a JSON
-**array** with one object per configured sensor (6 with the default
-configuration: `SoilH1` to `SoilH5` and `Light1`). All objects in one POST share
-the same timestamp.
+**array** with one object per sensor reading: `SoilH1` to `SoilH4` and
+`Light1`, plus `AirTemperature`, `AirHumidity` and `AirPressure` when the
+MS8607 is connected (8 objects in total). All objects in one POST share the
+same timestamp.
 
 ```json
 [
@@ -111,11 +115,11 @@ The values above are illustrative.
 | Field | Meaning |
 |---|---|
 | `timestamp` | Pico RTC time, `YYYY-MM-DD HH:MM:SS`, no timezone offset (see "Time" below) |
-| `sensor` | Sensor name from `SENSORS` in `settings.py`, e.g. `SoilH1`, `Light1` |
-| `type` | Sensor model: `Capacitive Soil Moisture Sensor v1.2` or `Photo Resistor` |
-| `units` | Always `%` with the current sensors |
-| `raw_stats_*` | mean / stdev / min / max / median of the 50 raw `read_u16()` samples (0-65535) |
-| `converted_stats_*` | the same statistics after converting each sample to a percentage |
+| `sensor` | `SoilH1`-`SoilH4`, `Light1` (from `SENSORS` in `settings.py`) or `AirTemperature`, `AirHumidity`, `AirPressure` |
+| `type` | Sensor model: `Capacitive Soil Moisture Sensor v1.2`, `Photo Resistor` or `MS8607` |
+| `units` | `%` for soil and light, `C`, `%RH` and `mbar` for the air readings |
+| `raw_stats_*` | mean / stdev / min / max / median of the 50 raw `read_u16()` samples (0-65535); `null` for the air readings |
+| `converted_stats_*` | the same statistics after converting each sample (soil, light: %; air: 5 readings in the units above) |
 
 **Conversions** (`readings.py`)
 
@@ -124,6 +128,9 @@ The values above are illustrative.
   soil.
 - Light: linear between `dark = 100` (0 %) and `bright = 60000` (100 %),
   clamped. These calibration values are examples.
+- Air readings: temperature and pressure use the MS8607 datasheet's
+  second-order compensation; relative humidity is compensated for
+  temperature and clamped to 0-100 %.
 - Standard deviation is the population standard deviation (divides by n).
 
 **Delivery semantics.** The POST is fire-and-forget. The device does not retry
@@ -161,7 +168,8 @@ printf 'WATER SoilH3' | nc <pico-ip> 5050
 
 ## Watering cycle
 
-1. The watering LED, `PUMP`, the plant's valve and `RELAY` go HIGH.
+1. The watering LED goes on, then the plant's valve relay, the 12 V power
+   relay (K5) and the pump switch on, in that order.
 2. The plant's soil moisture is read (50 samples, ~0.5 s), then the cycle
    pauses 0.5 s (`WATERING_CHECK_INTERVAL_S`) and reads again.
 3. The cycle ends when the first of these happens:
@@ -169,7 +177,8 @@ printf 'WATER SoilH3' | nc <pico-ip> 5050
    - the time limit is reached: `WATERING_TIMEOUT_S` (default 15 s), never
      more than `HARD_LIMIT_S = 15` s in `watering.py`;
    - an error occurs (for example a failed reading) or the program stops.
-4. In every case the pump, relay, **all** valves and the watering LED go LOW.
+4. In every case the pump, the power relay, **all** valves and the watering
+   LED switch off (pump first).
 
 Only one cycle runs at a time. Samples taken during watering yield to other
 tasks between samples, so the time limit is enforced within a few
@@ -185,7 +194,7 @@ left to the external trigger.
 | Upload interval | 300 s (`UPLOAD_INTERVAL_S`) + time to take the readings | `uploader.upload_loop` |
 | Samples per reading | 50 (`SAMPLES_PER_READING`) | `sensors.read_sensor` |
 | Mux settle time | 10 ms before each sample (`MUX_SETTLE_S`) | `hardware.read_raw` |
-| One reading of all 6 sensors | roughly 3 s (50 x 10 ms x 6, plus ADC time) | `uploader.collect_records` |
+| One reading of all sensors | roughly 3 s (50 x 10 ms x 5, plus ~0.3 s for the MS8607) | `uploader.collect_records` |
 | Moisture check while watering | every 0.5 s plus ~0.5 s sampling | `watering.WateringController` |
 | Longest watering cycle | 15 s | `settings.WATERING_TIMEOUT_S`, `watering.HARD_LIMIT_S` |
 | TCP accept poll | every 0.1 s; a client has 2 s to send its command | `command_server.serve` |

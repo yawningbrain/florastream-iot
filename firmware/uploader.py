@@ -9,6 +9,7 @@ except ImportError:  # Older MicroPython builds
 
 import urequests
 
+import air_sensor
 import hardware
 import network_setup
 import readings
@@ -24,6 +25,7 @@ def collect_records():
         stats = sensors.read_sensor(sensor)
         print("{} : {}".format(sensor["name"], stats["converted"]["mean"]))
         records.append(readings.build_record(sensor, stats, now))
+    records.extend(air_sensor.collect_records(now))
     return records
 
 

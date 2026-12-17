@@ -16,8 +16,6 @@ fixed in v2 are listed at the end.
   These are described in the README and shown in the demo video only.
 - **Whatever sends `WATER <plant>` commands.** The device side is implemented;
   the sender is not.
-- **MS8607 readings.** The build has a temperature / humidity / pressure
-  sensor, but this firmware does not read it.
 
 ## Firmware
 
@@ -29,9 +27,11 @@ fixed in v2 are listed at the end.
 - **No hardware watchdog.** If the firmware hangs outside a watering cycle
   nothing restarts it. (Inside a cycle the time limit and `finally` handle
   errors.)
-- **Relay polarity is not configurable.** Outputs are active-high. Many relay
-  boards switch on LOW; with such a board the logic would be inverted. See
-  [hardware.md](hardware.md).
+- **Not yet tested on the final wiring.** The v2 wiring in
+  [hardware.md](hardware.md) is a cleaned-up design based on the prototype;
+  follow the first power-up checklist there before the first wet run.
+- **No water-level sensing.** The pump can run dry if the reservoir is empty
+  (each cycle is still limited to 15 s).
 
 ### Behaviour
 
@@ -56,8 +56,7 @@ fixed in v2 are listed at the end.
 
 ### Sensors
 
-- Only soil moisture (x5) and light (x1) are read.
-- Calibration values are shared by all five soil sensors, and the light values
+- Calibration values are shared by all four soil sensors, and the light values
   are examples. See the calibration steps in [hardware.md](hardware.md).
 
 ## Notebook (`notebooks/read_kafka_readings.ipynb`)
@@ -78,6 +77,8 @@ See [CHANGELOG.md](../CHANGELOG.md) for details.
   times out after 2 s without blocking other tasks.
 - `WATER Light1` replied `SUCCESS`: it is now refused.
 - The unused temperature placeholder conversion was removed.
+- The MS8607 air sensor was not read: it now is.
+- Relay polarity was not configurable: see `RELAY_ACTIVE_LOW`.
 
 ## Changes made while preparing the first public version (v1)
 

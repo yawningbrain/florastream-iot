@@ -1,8 +1,8 @@
 # FloraStream - watering cycles
 #
-# A cycle switches on the pump, relay and the plant's valve, re-checks the
-# soil moisture every WATERING_CHECK_INTERVAL_S and stops when the plant's
-# high_threshold is reached. Safety rules:
+# A cycle opens the plant's valve, switches on the 12 V power relay and the
+# pump, re-checks the soil moisture every WATERING_CHECK_INTERVAL_S and stops
+# when the plant's high_threshold is reached. Safety rules:
 #
 # - A cycle never runs longer than the configured timeout, which is capped at
 #   HARD_LIMIT_S. The moisture reading yields between samples, so the timeout

@@ -5,13 +5,14 @@
 ![Pump, motor driver, breadboard and Raspberry Pi 4B mounted on a dark panel](docs/images/hero.jpg)
 
 FloraStream monitors a group of potted plants and waters them when they need
-it. A Raspberry Pi Pico W reads capacitive soil-moisture probes and a light
-sensor and sends the readings over Wi-Fi to a Raspberry Pi 4B. From there the
+it. A Raspberry Pi Pico W reads capacitive soil-moisture probes, a light
+sensor and an MS8607 temperature / humidity / pressure sensor, and sends the
+readings over Wi-Fi to a Raspberry Pi 4B. From there the
 data flows through a local Kafka broker into Databricks, where a Medallion
 architecture built with Declarative Pipelines powers dashboards and a
-predictive watering trigger. The Pico W accepts `WATER <plant>` commands and
-runs the pump until that plant's soil is moist enough, for at most 15 seconds
-per cycle.
+predictive watering trigger. The same Pico W drives a 12 V peristaltic pump
+and four solenoid valves: on a `WATER <plant>` command it waters that plant
+until its soil is moist enough, for at most 15 seconds per cycle.
 
 This repository holds the **device firmware**, a **test receiver** and the
 **data examples**. The Databricks side is described here and shown in the
@@ -34,21 +35,25 @@ More photos and the wiring diagram: [docs/hardware.md](docs/hardware.md).
 
 ![System overview: sensor node, Raspberry Pi 4B, Kafka, Databricks, dashboard, and watering commands back to the Pico W](docs/images/system-overview.png)
 
-- Every **5 minutes** the Pico W takes **50 samples** from each sensor through
-  a 74HC4067 multiplexer, computes mean, standard deviation, min, max and
-  median (raw and converted to %), and POSTs them as a JSON array.
-- It listens on TCP port 5050 for `WATER <plant>` commands. A command switches
-  on the pump, relay and that plant's valve, then re-checks the soil about
-  once a second until moisture reaches the plant's `high_threshold`.
+- Every **5 minutes** the Pico W takes **50 samples** from each soil and light
+  sensor through a 74HC4067 multiplexer, reads air temperature, humidity and
+  pressure from the MS8607, computes mean, standard deviation, min, max and
+  median, and POSTs everything as a JSON array.
+- It listens on TCP port 5050 for `WATER <plant>` commands. A command opens
+  that plant's valve, switches on the 12 V power relay and the pump, then
+  re-checks the soil about once a second until moisture reaches the plant's
+  `high_threshold`.
 - **Watering is bounded:** a cycle stops after 15 s at most, every output is
-  switched off on any error, and a second command is refused while a cycle
-  runs.
+  switched off on any error, a second command is refused while a cycle runs,
+  and a master relay keeps the pump and valves without power outside a
+  cycle.
 - Status LEDs show Wi-Fi state, upload success or failure, and when a
   watering cycle is running.
 
 | Part | In this repo |
 |---|---|
 | Pico W firmware: sampling, statistics, upload, watering, command server | Yes, `firmware/` |
+| Wiring guide and diagram for the reference build | Yes, `docs/hardware.md` |
 | Test receiver that prints uploads | Yes, `examples/print_receiver.py` |
 | Kafka consumer notebook, SQLite helper | Yes, `notebooks/`, `examples/` |
 | HTTP receiver on the Raspberry Pi 4B that publishes to Kafka | No (interface documented) |
@@ -59,8 +64,10 @@ Message format, command protocol and timing: [docs/architecture.md](docs/archite
 ## Quick start
 
 You need a Raspberry Pi Pico W, a computer on the same 2.4 GHz Wi-Fi network,
-and Python 3.9 or newer on that computer. Sensors are optional for a first
-test: without them the readings are just noise.
+and Python 3.9 or newer on that computer. Sensors and the watering board are
+optional for a first test: without them the soil readings are just noise and
+the MS8607 readings are left out. To build the full system, follow
+[docs/hardware.md](docs/hardware.md).
 
 ### 1. Flash MicroPython onto the Pico W
 
@@ -99,14 +106,21 @@ watering limit are in `firmware/settings.py`.
 ### 4. Copy the firmware to the Pico W and run it
 
 With [`mpremote`](https://docs.micropython.org/en/latest/reference/mpremote.html)
-(`pip install mpremote`):
+(`pip install mpremote`) and the Pico W connected over USB:
+
+```bash
+make deploy          # copies firmware/*.py (with your config.py) and restarts
+make repl            # log: Wi-Fi, time sync, readings, uploads (Ctrl+] to exit)
+```
+
+Without `make` (for example on Windows):
 
 ```bash
 cd firmware
-mpremote cp command_server.py config.py hardware.py main.py network_setup.py \
-            readings.py sensors.py settings.py uploader.py watering.py :
+mpremote cp air_sensor.py command_server.py config.py hardware.py main.py ms8607.py \
+            network_setup.py readings.py sensors.py settings.py uploader.py watering.py :
 mpremote reset
-mpremote repl        # log: Wi-Fi, time sync, readings, uploads (Ctrl+] to exit)
+mpremote repl
 ```
 
 `main.py` runs on every boot. After the first upload the receiver prints one
@@ -126,7 +140,7 @@ printf 'WATER SoilH3' | nc <pico-ip> 5050
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install pytest
-pytest
+pytest               # or: make test
 ```
 
 ### 7. Explore the data from Kafka (optional)
@@ -152,8 +166,10 @@ SQLite file.
 │   ├── main.py                  starts Wi-Fi, clock, uploads and the command server
 │   ├── settings.py              pins, plants, thresholds, timing, watering limit
 │   ├── config.example.py        Wi-Fi and receiver template -> config.py (git-ignored)
-│   ├── hardware.py              GPIO setup, LEDs, pump/relay/valves, multiplexer
-│   ├── sensors.py               sampling a sensor
+│   ├── hardware.py              GPIO setup, LEDs, pump/relays/valves, multiplexer
+│   ├── sensors.py               sampling the soil and light sensors
+│   ├── air_sensor.py            MS8607 readings for the upload (optional sensor)
+│   ├── ms8607.py                MS8607 I2C driver
 │   ├── readings.py              conversions to %, statistics, upload record
 │   ├── network_setup.py         Wi-Fi connection and clock
 │   ├── uploader.py              periodic JSON upload
@@ -164,13 +180,15 @@ SQLite file.
 │   └── save_to_sqlite.py        store readings in a local SQLite database
 ├── notebooks/
 │   └── read_kafka_readings.ipynb  read readings from Kafka into pandas
-├── tests/                       pytest suite for the firmware logic
+├── tests/                       pytest suite (runs without hardware)
 ├── docs/
 │   ├── architecture.md          data flow, message format, protocol, timing
-│   ├── hardware.md              parts, wiring diagram, pin map, calibration
+│   ├── hardware.md              parts, wiring guide and diagram, first power-up
 │   ├── known-issues.md          limitations and what is not included
 │   └── images/                  photos and diagrams
+├── .github/workflows/ci.yml     tests + MicroPython compile check on every push
 ├── CHANGELOG.md
+├── Makefile                     make test / deploy / repl / receiver
 ├── .env.example                 Kafka settings for the notebook
 ├── requirements.txt             computer-side Python dependencies
 └── LICENSE
