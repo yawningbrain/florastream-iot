@@ -1,0 +1,44 @@
+# --- Secrets / local config ---
+.env
+.env.*
+!.env.example
+pico/config.py
+config.py
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- MicroPython / Pico tooling ---
+*.mpy
+.micropico
+.vscode/
+pymakr.conf
+*.uf2
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Local data ---
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+*.log
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- Editors ---
+.idea/
+*.swp

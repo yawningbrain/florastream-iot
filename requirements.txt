@@ -1,0 +1,8 @@
+# Host-side dependencies (examples/ and notebooks/).
+# The Pico W firmware in pico/ runs on MicroPython and needs nothing from here.
+kafka-python>=2.0
+pandas>=1.5
+matplotlib>=3.6
+seaborn>=0.12
+numpy>=1.23
+jupyter
