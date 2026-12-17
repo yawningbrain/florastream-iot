@@ -59,8 +59,8 @@ here.
 - The command server sets `SO_REUSEADDR`, so it can listen again straight
   after a soft reset.
 - Some log messages were reworded.
-- The unused placeholder `adc_to_temperature()` was removed (no temperature
-  sensor is read by this firmware).
+- The unused placeholder `adc_to_temperature()` was removed. Air temperature
+  now comes from the MS8607 (see above).
 
 ### Organisation
 

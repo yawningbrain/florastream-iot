@@ -2,23 +2,40 @@
 
 **A smart plant self-watering system: IoT sensors, streaming data and Databricks.**
 
+[![CI](https://github.com/yawningbrain/florastream-iot/actions/workflows/ci.yml/badge.svg)](https://github.com/yawningbrain/florastream-iot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![MicroPython](https://img.shields.io/badge/MicroPython-Pico%20W-2b2728.svg)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)
+
 ![Pump, motor driver, breadboard and Raspberry Pi 4B mounted on a dark panel](docs/images/hero.jpg)
 
 FloraStream monitors a group of potted plants and waters them when they need
 it. A Raspberry Pi Pico W reads capacitive soil-moisture probes, a light
 sensor and an MS8607 temperature / humidity / pressure sensor, and sends the
-readings over Wi-Fi to a Raspberry Pi 4B. From there the
-data flows through a local Kafka broker into Databricks, where a Medallion
-architecture built with Declarative Pipelines powers dashboards and a
-predictive watering trigger. The same Pico W drives a 12 V peristaltic pump
-and four solenoid valves: on a `WATER <plant>` command it waters that plant
-until its soil is moist enough, for at most 15 seconds per cycle.
-
-This repository holds the **device firmware**, a **test receiver** and the
-**data examples**. The Databricks side is described here and shown in the
-demo, but its code is not included.
+readings over Wi-Fi to a Raspberry Pi 4B. From there the data flows through a
+local Kafka broker into Databricks, where a Medallion architecture built with
+Declarative Pipelines powers dashboards and a predictive watering trigger.
+The same Pico W drives a 12 V peristaltic pump and four solenoid valves: on a
+`WATER <plant>` command it waters that plant until its soil is moist enough,
+for at most 15 seconds per cycle.
 
 **Demo video:** [FloraStream: A Data-Driven Databricks & IoT Adventure in Plant Care](https://www.youtube.com/watch?v=xpGFJZjnEOw)
+
+## Highlights
+
+- **End-to-end IoT pipeline:** sensor node to Wi-Fi, HTTP, Kafka, Databricks
+  Medallion pipelines, dashboards and a predictive watering trigger.
+- **Safe by design:** every watering cycle is capped at 15 s, all outputs
+  switch off on any error, cycles never overlap, and a master relay keeps the
+  pump and valves without power outside a cycle.
+- **Small, readable firmware:** MicroPython split into focused modules, with
+  all pins, plants and timings in one settings file and secrets kept out of
+  git.
+- **Complete reference build:** parts list, wiring diagram, full connection
+  tables and a first power-up checklist.
+- **Tested without hardware:** a pytest suite covers the conversions, the
+  MS8607 maths, the relay logic and the watering safety rules, and CI also
+  compiles the firmware for MicroPython.
 
 ## Gallery
 
@@ -49,6 +66,10 @@ More photos and the wiring diagram: [docs/hardware.md](docs/hardware.md).
   cycle.
 - Status LEDs show Wi-Fi state, upload success or failure, and when a
   watering cycle is running.
+
+This repository holds the device side and the tools to try it. The
+Databricks side is described here and shown in the demo, but its code is not
+included.
 
 | Part | In this repo |
 |---|---|
@@ -117,8 +138,7 @@ Without `make` (for example on Windows):
 
 ```bash
 cd firmware
-mpremote cp air_sensor.py command_server.py config.py hardware.py main.py ms8607.py \
-            network_setup.py readings.py sensors.py settings.py uploader.py watering.py :
+mpremote cp air_sensor.py command_server.py config.py hardware.py main.py ms8607.py network_setup.py readings.py sensors.py settings.py uploader.py watering.py :
 mpremote reset
 mpremote repl
 ```
@@ -194,14 +214,22 @@ SQLite file.
 └── LICENSE
 ```
 
+## Documentation
+
+| Document | What is in it |
+|---|---|
+| [docs/hardware.md](docs/hardware.md) | Parts list, wiring diagram, pin map, connection tables, first power-up checklist, calibration |
+| [docs/architecture.md](docs/architecture.md) | Data flow, firmware modules, upload JSON format, command protocol, watering cycle, timing |
+| [docs/known-issues.md](docs/known-issues.md) | Limitations and what is not included |
+| [CHANGELOG.md](CHANGELOG.md) | What changed between versions |
+
 ## Limitations
 
 FloraStream is a prototype. The main gaps: the command port has no
 authentication, `low_threshold` is not used on the device (watering only
 starts on a command), failed uploads are not retried, start-up waits until
 the time API answers, and the receiver and Databricks code are not published.
-Full list: [docs/known-issues.md](docs/known-issues.md). Changes since v1:
-[CHANGELOG.md](CHANGELOG.md).
+Full list: [docs/known-issues.md](docs/known-issues.md).
 
 ## License
 

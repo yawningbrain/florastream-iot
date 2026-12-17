@@ -157,10 +157,12 @@ unregulated variants with an NE555 output more than the Pico's ADC tolerates.
 
 ## Sensor breadboard and the earlier wall rig
 
-| Sensor breadboard | Earlier wall rig with the Raspberry Pi 4B |
+| | |
 |---|---|
 | ![A Pico W and an MS8607 breakout on a breadboard with four LEDs and resistors](images/sensor-breadboard.jpg) | ![Pump and L298N driver wired to a breadboard and a Raspberry Pi 4B](images/wall-rig.jpg) |
+| Sensor breadboard. | Earlier wall rig with the Raspberry Pi 4B. |
 | ![A Pico W on a wooden post with jumper wires running toward the pots](images/sensor-node.jpg) | ![Capacitive soil moisture sensor with a SOIL H3 tag](images/soil-probe.jpg) |
+| Sensor node beside the pots. | Capacitive probe, tagged Soil H3. |
 
 ## Thresholds
 
