@@ -12,7 +12,7 @@ try:
 except ImportError:  # Older MicroPython builds
     import uasyncio as asyncio
 
-import hardware  # First import: drives every output LOW at boot
+import hardware  # First import: sets every output to its OFF level at boot
 import command_server
 import network_setup
 import sensors

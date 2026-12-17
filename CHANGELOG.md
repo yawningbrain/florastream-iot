@@ -13,8 +13,8 @@ here.
   `settings.py` sets the limit (default 15 s). Larger, zero or missing values
   are capped to `HARD_LIMIT_S = 15` in `watering.py`. v1 watered until the
   soil reached `high_threshold`, with no time limit.
-- **Outputs always switch off.** Pump, relay, every valve and the watering LED
-  go LOW on every exit from a cycle: target reached, timeout, sensor error or
+- **Outputs always switch off.** Pump, power relay, every valve and the
+  watering LED switch off on every exit from a cycle: target reached, timeout, sensor error or
   cancellation (`try`/`finally`). `main.py` also switches them off if the
   program stops. In v1 an error mid-cycle left them on.
 - **One cycle at a time.** A `WATER` command that arrives while a cycle runs
